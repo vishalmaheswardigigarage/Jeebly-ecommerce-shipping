@@ -1,15 +1,13 @@
 import crypto from 'crypto';
 import express from "express";
 import serveStatic from "serve-static";
-import shopify, { MONGO_URI, DB_NAME } from "./shopify.js";
-import { configureTokenManager, getFreshOfflineSession, refreshSessionMiddleware } from "./token-manager.js";
+import shopify from "./shopify.js";
 import PrivacyWebhookHandlers from "./privacy.js";
 import { join } from "path";
 import { readFileSync } from "fs";
 import fetch from 'node-fetch';
 import dotenv from 'dotenv';
 dotenv.config();
-configureTokenManager({ mongoUri: MONGO_URI, dbName: DB_NAME });
 
 const PORT = parseInt(
     process.env.BACKEND_PORT || process.env.PORT || "3001",
@@ -72,8 +70,7 @@ app.post('/api/webhooks/ordercreate', async (req, res) => {
         let session = undefined;
         if (shop) {
             const sessionId = shopify.api.session.getOfflineId(shop);
-            // session = await shopify.config.sessionStorage.loadSession(sessionId);
-            session = await getFreshOfflineSession(shopify, shop);
+            session = await shopify.config.sessionStorage.loadSession(sessionId);
         } else {
             console.warn("No shop header found in webhook. Tracking updates may fail.");
         }
@@ -92,8 +89,7 @@ app.post('/api/webhooks/ordercreate', async (req, res) => {
         console.log(`Webhook received for order ID: ${orderId}, Timestamp: ${new Date().toISOString()}`);
         console.log("Extracted Shop ID:", extractedShopId);
         console.log("Webhook received:", payload);
-        // console.log("session for Tracking:", session);
-        console.log("session for Tracking:", session ? { ...session, accessToken: "[REDACTED]" } : session);
+        console.log("session for Tracking:", session);
 
         console.log("Webhook payload:", payload);
 
@@ -478,8 +474,7 @@ app.post(
 );
 
 // hear the code...//
-// app.use("/api/*", shopify.validateAuthenticatedSession());
-app.use("/api/*", refreshSessionMiddleware);
+app.use("/api/*", shopify.validateAuthenticatedSession());
 
 
 app.get("/api/shop/all", async (_req, res) => {
